@@ -1,4 +1,4 @@
-# ♠ Guess Poker v4 – Casino Edition
+# ♠ Guess Poker v5 – Casino Overhaul
 
 Ein deutschsprachiges Schätzfragen-Pokerspiel für 2–8 Personen im Terminal. Jeder startet mit 1.000 Chips. Schätzungen sind verdeckt; nach jeder Setzrunde folgt ein Vergleichshinweis. Die kleinste absolute Abweichung gewinnt den Pot unter den verbliebenen Spielern.
 
@@ -23,7 +23,7 @@ Online verwendet den öffentlichen MQTT-Testbroker `broker.emqx.io:8883` über T
 
 ## Fragen
 
-87 ausgewählte deutsche Allgemeinwissensfragen mit je drei kurzen Vergleichshinweisen; pro Partie bis zu zehn zufällig ausgewählte Fragen. Schwerpunkte sind bekannte Personen, Bauwerke, Sport, Filme, Geschichte und Natur. Ungefähre Werte sind als solche gekennzeichnet; die Antworten wurden nicht einzeln anhand externer Quellen verifiziert. Antworten sind in den Binärdateien enthalten.
+87 ausgewählte deutsche Allgemeinwissensfragen mit je drei kurzen Vergleichshinweisen; pro Partie standardmäßig zehn zufällig ausgewählte Fragen. Schwerpunkte sind bekannte Personen, Bauwerke, Sport, Filme, Geschichte und Natur. Ungefähre Werte sind als solche gekennzeichnet; die Antworten wurden nicht einzeln anhand externer Quellen verifiziert. Antworten sind in den Binärdateien enthalten.
 
 `Source/questions.json` ist der eingebettete Standardpool. Optional kann eine eigene `questions.json` neben die ausführbare Datei gelegt werden; der Host lädt diese beim Spielstart ohne Neukompilierung. Jeder Eintrag benötigt `question`, numerisches `answer` und drei Strings in `hints`.
 
@@ -74,7 +74,7 @@ Unter Ubuntu kannst du die JSON-Syntax prüfen:
 python3 -m json.tool Ubuntu/questions.json > /dev/null
 ```
 
-Eine externe Datei ersetzt den gesamten Standardpool, sie wird nicht automatisch ergänzt. Deshalb zuerst den vorhandenen Pool kopieren, wenn du Fragen hinzufügen statt ersetzen möchtest. Ohne externe Datei nutzt das Spiel den eingebetteten Pool. Ungültiges JSON, ein leerer Pool oder Fragen ohne genau drei Hinweise führen zum Abbruch. Pro Partie werden höchstens zehn Fragen zufällig ausgewählt.
+Eine externe Datei ersetzt den gesamten Standardpool, sie wird nicht automatisch ergänzt. Deshalb zuerst den vorhandenen Pool kopieren, wenn du Fragen hinzufügen statt ersetzen möchtest. Ohne externe Datei nutzt das Spiel den eingebetteten Pool. Ungültiges JSON, ein leerer Pool oder Fragen ohne genau drei Hinweise führen zum Abbruch. Die Anzahl der Fragen wird beim Hosten eingestellt (1–87, begrenzt durch den verfügbaren Pool).
 
 ### Fragen zum Standardpool beitragen
 
@@ -90,9 +90,15 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../Ubuntu/GuessPoker
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o ../Windows/GuessPoker.exe .
 ```
 
+## v5 – Neue Einstellungen und Bedienung
+
+Beim Hosten können Startchips, Grundeinsatz, Mindest-Raise und Fragenanzahl eingestellt werden. Enter übernimmt den Standardwert. Beim Raise wird der zusätzliche Betrag abgefragt; X bricht die Betragseingabe ab. Der Höchstbetrag berücksichtigt die verfügbaren Chips der übrigen aktiven Spieler. Weiterhin maximal drei Raises je Setzrunde, kein All-in mit Sidepots. Eingaben werden mit Enter bestätigt.
+
+Die neue ANSI-Oberfläche zeigt den grünen Tisch, goldene Pot-Anzeige, farbige Spielerplätze und den eigenen Platz unten. Empfohlen sind mindestens 80 Spalten. Die v5-Änderungen sind noch nicht kompiliert oder im Multiplayer getestet; vorhandene Binärdateien können noch v4 sein. Pfeiltastensteuerung, Animationen und automatische Größenanpassung sind noch nicht implementiert.
+
 ## Teststand
 
 Beide Builds erfolgreich; Linux-Startmenü geprüft. Fragenanzahl, eindeutige Fragetexte und drei Hinweise je Frage geprüft. Windows-Ausführung und vollständige LAN-/Internet-Partie nicht getestet. Keine Lizenz festgelegt.
 
 ## v4 – Terminal-Pokertisch
-ANSI-Farben, Spielerplätze, aktiver Spieler, Pot, Gebot und drei verdeckte Hinweise. Schätzungen werden einmal pro Frage angenommen und danach beim Host gesperrt. C = Check/Call, R = Raise (+20), F = Fold; jeweils mit Enter. Maximal drei Raises je Setzrunde; kein All-in/Sidepot. Host bestätigt die nächste Frage mit Enter. Online weiterhin experimentell über öffentlichen MQTT-Broker. Windows-Laufzeit und Internet nicht getestet. Empfohlen: Terminal mit mindestens 70 Spalten. Keine Animationen oder automatische Größenanpassung in diesem Build.
+ANSI-Farben, Spielerplätze, aktiver Spieler, Pot, Gebot und drei verdeckte Hinweise. Schätzungen werden einmal pro Frage angenommen und danach beim Host gesperrt. C = Check/Call, R = Raise mit frei wählbarem Betrag, F = Fold; jeweils mit Enter. Maximal drei Raises je Setzrunde; kein All-in/Sidepot. Host bestätigt die nächste Frage mit Enter. Online weiterhin experimentell über öffentlichen MQTT-Broker. Windows-Laufzeit und Internet nicht getestet. Empfohlen: Terminal mit mindestens 70 Spalten. Keine Animationen oder automatische Größenanpassung in diesem Build.
