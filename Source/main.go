@@ -38,7 +38,7 @@ type Player struct {
 var input = bufio.NewScanner(os.Stdin)
 
 func ask(s string) string {
-	fmt.Print(s)
+	fmt.Print("\x1b[1;36m"+s+"\x1b[0m")
 	if !input.Scan() {
 		os.Exit(0)
 	}
@@ -109,6 +109,10 @@ func host(online bool) {
 	if e != nil || n < 2 || n > 8 {
 		return
 	}
+	start := setting("Startchips", 1000, 20, 1000000)
+	ante := setting("Grundeinsatz", 20, 1, start)
+	minimum := setting("Mindest-Raise", 20, 1, start)
+	limit := setting("Fragen pro Partie", 10, 1, 87)
 	var l net.Listener
 	if online {
 		l, e = onlineListen()
@@ -129,13 +133,13 @@ func host(online bool) {
 			}
 		}
 	}
-	ps := []*Player{{name: name, chips: 1000}}
+	ps := []*Player{{name: name, chips: start}}
 	for len(ps) < n {
 		c, e := l.Accept()
 		if e != nil {
 			return
 		}
-		p := &Player{c: c, r: bufio.NewScanner(c), chips: 1000}
+		p := &Player{c: c, r: bufio.NewScanner(c), chips: start}
 		p.name = read(p, "Dein Name:")
 		if p.fold {
 			c.Close()
@@ -172,13 +176,13 @@ func host(online bool) {
 		}
 	}
 	rand.Shuffle(len(qs), func(i, j int) { qs[i], qs[j] = qs[j], qs[i] })
-	if len(qs) > 10 {
-		qs = qs[:10]
+	if len(qs) > limit {
+		qs = qs[:limit]
 	}
 	for round, q := range qs {
 		pot := 0
 		for _, p := range ps {
-			p.fold = p.chips < 20
+			p.fold = p.chips < ante
 			p.locked = false
 			p.status = "Wartet"
 			p.paid = 0
@@ -191,18 +195,18 @@ func host(online bool) {
 		}
 		for _, p := range ps {
 			if !p.fold {
-				p.chips -= 20
-				pot += 20
+				p.chips -= ante
+				pot += ante
 			}
 		}
 		stage := 0
 		target := 0
-		history := "Grundeinsatz: 20 Chips"
+		history := fmt.Sprintf("Grundeinsatz: %d Chips", ante)
 		show := func(turn int, result string) {
 			table(ps, q, round+1, len(qs), stage, pot, target, turn, history, result)
 		}
 		for i, p := range ps {
-			if p.fold {
+			if p.fold || countActive(ps) <= 1 {
 				continue
 			}
 			for {
@@ -241,7 +245,9 @@ func host(online bool) {
 					due := target - p.paid
 					for {
 						show(i, "")
-						v := strings.ToLower(read(p, fmt.Sprintf("[F] Fold | [C] Check/Call %d | [R] Raise +20 (Enter):", due)))
+						maxRaise := p.chips-due
+						for _, a := range ps { if a != p && !a.fold && a.chips+a.paid-target < maxRaise { maxRaise = a.chips+a.paid-target } }
+						v := strings.ToLower(read(p, fmt.Sprintf("[F] Fold | [C] Check/Call %d | [R] Raise (%d–%d):", due, minimum, maxRaise)))
 						if p.fold || v == "f" || v == "fold" {
 							p.fold = true
 							p.status = "FOLD"
@@ -259,9 +265,15 @@ func host(online bool) {
 						}
 						cost := due
 						if v == "raise" {
-							ok := raises < 3 && p.chips >= due+20
+							if raises >= 3 || maxRaise < minimum { history = "Raise nicht möglich"; continue }
+							amountText := read(p, fmt.Sprintf("Erhöhen um (%d–%d), X = zurück:", minimum,maxRaise))
+							if p.fold { p.status = "FOLD"; break }
+							if strings.EqualFold(amountText,"x") { continue }
+							amount, err := strconv.Atoi(amountText)
+							if err != nil || amount < minimum || amount > maxRaise { history = "Ungültiger Raise-Betrag"; continue }
+							ok := p.chips >= due+amount
 							for _, a := range ps {
-								if a != p && !a.fold && a.chips < target+20-a.paid {
+								if a != p && !a.fold && a.chips < target+amount-a.paid {
 									ok = false
 								}
 							}
@@ -269,9 +281,9 @@ func host(online bool) {
 								history = "Raise nicht moeglich"
 								continue
 							}
-							target += 20
+							target += amount
 							raises++
-							cost += 20
+							cost += amount
 							for j, a := range ps {
 								if j != i && !a.fold {
 									pending[j] = true
@@ -289,6 +301,7 @@ func host(online bool) {
 						p.paid += cost
 						pot += cost
 						p.status = strings.ToUpper(v)
+						if v == "raise" { p.status = fmt.Sprintf("RAISE +%d",cost-due) }
 						break
 					}
 					delete(pending, i)
@@ -342,7 +355,7 @@ func host(online bool) {
 }
 func main() {
 	enableANSI()
-	fmt.Println("\x1b[1;33m=== GUESS POKER v4 ===\x1b[0m")
+	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v5 · CASINO EDITION  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
 	switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\nAuswahl: ") {
 	case "1":
 		host(true)
@@ -354,4 +367,8 @@ func main() {
 		client(ask("IP oder Hostname (optional :Port): "), false)
 	}
 	ask("Enter zum Beenden.")
+}
+
+func setting(label string, def, min, max int) int {
+ for { s:=ask(fmt.Sprintf("%s [%d] (%d–%d): ",label,def,min,max)); if s=="" {return def}; n,e:=strconv.Atoi(s); if e==nil && n>=min && n<=max {return n}; fmt.Println("Ungültige Eingabe.") }
 }
