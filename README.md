@@ -1,55 +1,35 @@
-# ♠ Guess Poker – Casino Edition (v4)
+# Guess Poker v3
 
-Deutschsprachiges Schätzfragen-Poker für 2–8 Personen im Terminal. Gespielt wird ausschließlich mit virtuellen Chips.
+Ein deutschsprachiges Schätzfragen-Pokerspiel für 2–8 Personen im Terminal. Jeder startet mit 1.000 Chips. Schätzungen sind verdeckt; nach jeder Setzrunde folgt ein Vergleichshinweis. Die kleinste absolute Abweichung gewinnt den Pot unter den verbliebenen Spielern.
 
-> Status: Die Dokumentation ist veröffentlicht. Der vollständige v4-Quellcode und die Fragendatenbank müssen noch in dieses Repository übertragen werden.
+## Starten (64-Bit x86)
 
-## Spielregeln
+Windows: ZIP entpacken und `Windows/GuessPoker.exe` starten (unsigniert).
 
-- 1.000 Startchips, 20 Chips Grundeinsatz pro Frage.
-- Jeder gibt einmal eine verdeckte Schätzung ab. Danach ist sie gesperrt.
-- Vier Setzrunden, dazwischen drei Vergleichshinweise.
-- `C`: Check oder Call, `R`: Raise um 20 Chips, `F`: Fold (jeweils Enter).
-- Maximal drei Raises pro Setzrunde. Kein All-in oder Sidepot.
-- Die kleinste absolute Abweichung gewinnt; bei Gleichstand wird geteilt. Bleibt nur ein Spieler übrig, gewinnt er den Pot.
-
-## Starten (v4-Paket, x86-64)
-
-Windows: `Windows/GuessPoker.exe` im Windows Terminal starten. Die Datei ist unsigniert.
-
-Ubuntu:
+Ubuntu: im entpackten Projektordner:
 
 ```bash
 chmod +x Ubuntu/GuessPoker
 ./Ubuntu/GuessPoker
 ```
 
-Empfohlen: dunkles Terminal mit mindestens 70 Spalten.
-
 ## Multiplayer
 
-Online: Host erstellt eine Lobby und teilt den Code privat. Mitspieler wählen Online-Lobby beitreten. LAN: Host-IP und TCP-Port 7777 verwenden.
+1. Host wählt Online-Lobby hosten, gibt Name und Spielerzahl ein und teilt den Lobby-Code privat.
+2. Mitspieler wählen Online-Lobby beitreten und geben den Code ein.
+3. Sobald alle verbunden sind, beginnt das Spiel. Alternativ LAN-Modus mit Host-IP und TCP-Port 7777.
 
-Online verwendet einen öffentlichen MQTT-Testbroker (`broker.emqx.io:8883`, TLS). Kein eigener dedizierter Server nötig, aber kein echtes P2P und keine Ende-zu-Ende-Verschlüsselung oder zuverlässige Authentifizierung. Nur für private Tests; Nachrichten können möglicherweise von Dritten gelesen oder manipuliert werden. Der Host muss verbunden bleiben.
+Online verwendet den öffentlichen MQTT-Testbroker `broker.emqx.io:8883` über TLS. Kein eigener Server, keine Portfreigabe normalerweise erforderlich. Kein echtes P2P, keine Ende-zu-Ende-Verschlüsselung, keine garantierte Verfügbarkeit oder Authentifizierung. Andere Broker-Nutzer können Nachrichten möglicherweise lesen oder manipulieren. Nur für private Tests ohne echte Geldeinsätze. Host muss verbunden bleiben.
 
-## Projektstruktur des v4-Pakets
+## Fragen
 
-```text
-Source/
-  main.go          Spiellogik und LAN
-  online.go        MQTT-Transport
-  ui.go            Farbige Terminal-Oberfläche
-  ansi_linux.go    Linux-Terminal
-  ansi_windows.go  Windows-Terminal
-  questions.json   Fragenpool
-  go.mod
-Windows/GuessPoker.exe
-Ubuntu/GuessPoker
-```
+1.587 deutsche Fragen mit je drei Vergleichshinweisen; pro Partie bis zu zehn zufällig ausgewählte Fragen. Der Pool enthält automatisch generierte geografische und mathematische Fragen, keine vollständig redaktionell geprüfte Datenbank. Quellenangaben stehen in den JSON-Einträgen. Antworten sind in den Binärdateien enthalten.
 
-## Build aus dem vollständigen Quellcode
+`Source/questions.json` ist der eingebettete Standardpool. Optional kann eine eigene `questions.json` neben die ausführbare Datei gelegt werden; der Host lädt diese beim Spielstart ohne Neukompilierung. Jeder Eintrag benötigt `question`, numerisches `answer` und drei Strings in `hints`.
 
-Go 1.23.2 oder neuer, keine externen Go-Bibliotheken.
+## Selbst bauen
+
+Go gemäß `Source/go.mod` installieren. Keine externen Go-Bibliotheken erforderlich.
 
 ```bash
 cd Source
@@ -57,10 +37,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../Ubuntu/GuessPoker
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o ../Windows/GuessPoker.exe .
 ```
 
-## Fragenpool
+## Teststand
 
-Das v4-Paket enthält 1.587 Fragen mit jeweils drei Vergleichshinweisen. Ein eigener Pool kann als `questions.json` neben die ausführbare Datei gelegt werden. Einträge benötigen `question`, numerisches `answer` und drei Strings in `hints`. Die automatisch generierten Fragen sind nicht vollständig redaktionell geprüft. Antworten sind in den Binärdateien enthalten.
+Beide Builds erfolgreich; Linux-Startmenü geprüft. Fragenanzahl, eindeutige Fragetexte und drei Hinweise je Frage geprüft. Windows-Ausführung und vollständige LAN-/Internet-Partie nicht getestet. Keine Lizenz festgelegt.
 
-## Bekannte Einschränkungen
-
-Windows-Laufzeit und vollständige Internet-Partien sind noch nicht verifiziert. Keine Animationen, automatische Größenanpassung oder Sidepots. Eine Lizenz wurde noch nicht festgelegt.
+## v4 – Terminal-Pokertisch
+ANSI-Farben, Spielerplätze, aktiver Spieler, Pot, Gebot und drei verdeckte Hinweise. Schätzungen werden einmal pro Frage angenommen und danach beim Host gesperrt. C = Check/Call, R = Raise (+20), F = Fold; jeweils mit Enter. Maximal drei Raises je Setzrunde; kein All-in/Sidepot. Host bestätigt die nächste Frage mit Enter. Online weiterhin experimentell über öffentlichen MQTT-Broker. Windows-Laufzeit und Internet nicht getestet. Empfohlen: Terminal mit mindestens 70 Spalten. Keine Animationen oder automatische Größenanpassung in diesem Build.
