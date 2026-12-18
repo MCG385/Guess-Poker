@@ -23,7 +23,7 @@ Online verwendet den öffentlichen MQTT-Testbroker `broker.emqx.io:8883` über T
 
 ## Fragen
 
-1.587 deutsche Fragen mit je drei Vergleichshinweisen; pro Partie bis zu zehn zufällig ausgewählte Fragen. Der Pool enthält automatisch generierte geografische und mathematische Fragen, keine vollständig redaktionell geprüfte Datenbank. Quellenangaben stehen in den JSON-Einträgen. Antworten sind in den Binärdateien enthalten.
+87 ausgewählte deutsche Allgemeinwissensfragen mit je drei kurzen Vergleichshinweisen; pro Partie bis zu zehn zufällig ausgewählte Fragen. Schwerpunkte sind bekannte Personen, Bauwerke, Sport, Filme, Geschichte und Natur. Ungefähre Werte sind als solche gekennzeichnet; die Antworten wurden nicht einzeln anhand externer Quellen verifiziert. Antworten sind in den Binärdateien enthalten.
 
 `Source/questions.json` ist der eingebettete Standardpool. Optional kann eine eigene `questions.json` neben die ausführbare Datei gelegt werden; der Host lädt diese beim Spielstart ohne Neukompilierung. Jeder Eintrag benötigt `question`, numerisches `answer` und drei Strings in `hints`.
 
@@ -42,9 +42,9 @@ Beispiel für eine vollständige kleine JSON-Datei:
     "question": "Wie viele Knochen hat ein erwachsener Mensch typischerweise?",
     "answer": 206,
     "hints": [
-      "Mehr als ein Schachbrett Felder hat.",
-      "Weniger als ein normales Kalenderjahr Tage hat.",
-      "Mehr als ein Schachbrett Felder hat, wenn man deren Anzahl verdreifacht."
+      "Mehr als – Wie viele Felder hat ein Schachbrett?",
+      "Weniger als – Wie viele Tage hat ein normales Kalenderjahr?",
+      "Mehr als – Wie viele Mitgliedstaaten hat die UNO seit 2011?"
     ]
   },
   {
