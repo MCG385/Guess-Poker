@@ -1,4 +1,4 @@
-# Guess Poker v3
+# ♠ Guess Poker v4 – Casino Edition
 
 Ein deutschsprachiges Schätzfragen-Pokerspiel für 2–8 Personen im Terminal. Jeder startet mit 1.000 Chips. Schätzungen sind verdeckt; nach jeder Setzrunde folgt ein Vergleichshinweis. Die kleinste absolute Abweichung gewinnt den Pot unter den verbliebenen Spielern.
 
@@ -26,6 +26,59 @@ Online verwendet den öffentlichen MQTT-Testbroker `broker.emqx.io:8883` über T
 1.587 deutsche Fragen mit je drei Vergleichshinweisen; pro Partie bis zu zehn zufällig ausgewählte Fragen. Der Pool enthält automatisch generierte geografische und mathematische Fragen, keine vollständig redaktionell geprüfte Datenbank. Quellenangaben stehen in den JSON-Einträgen. Antworten sind in den Binärdateien enthalten.
 
 `Source/questions.json` ist der eingebettete Standardpool. Optional kann eine eigene `questions.json` neben die ausführbare Datei gelegt werden; der Host lädt diese beim Spielstart ohne Neukompilierung. Jeder Eintrag benötigt `question`, numerisches `answer` und drei Strings in `hints`.
+
+### Eigene Fragen hinzufügen (ohne Neukompilierung)
+
+1. Kopiere `Source/questions.json` in den Ordner der ausführbaren Datei: unter Windows nach `Windows/questions.json`, unter Ubuntu nach `Ubuntu/questions.json`.
+2. Öffne diese Kopie in einem Texteditor (z. B. VS Code oder nano).
+3. Ergänze vor der abschließenden eckigen Klammer einen neuen Eintrag. Trenne ihn vom vorherigen Eintrag mit einem Komma.
+4. Speichere die Datei als UTF-8 und starte eine neue Lobby als Host. Nur der Host benötigt den angepassten Fragenpool.
+
+Beispiel für eine vollständige kleine JSON-Datei:
+
+```json
+[
+  {
+    "question": "Wie viele Knochen hat ein erwachsener Mensch typischerweise?",
+    "answer": 206,
+    "hints": [
+      "Mehr als ein Schachbrett Felder hat.",
+      "Weniger als ein normales Kalenderjahr Tage hat.",
+      "Mehr als ein Schachbrett Felder hat, wenn man deren Anzahl verdreifacht."
+    ]
+  },
+  {
+    "question": "Wie viele Minuten hat ein Tag?",
+    "answer": 1440,
+    "hints": [
+      "Mehr als ein normales Kalenderjahr Tage hat.",
+      "Weniger als ein Tag Sekunden hat.",
+      "Weniger als zwei Tage zusammen Minuten haben."
+    ]
+  }
+]
+```
+
+| Feld | Bedeutung |
+| --- | --- |
+| `question` | Fragetext inklusive Einheit, falls nötig |
+| `answer` | Richtige Antwort als Zahl, ohne Anführungszeichen oder Einheit |
+| `hints` | Genau drei Hinweise als Texte |
+| `category`, `source` | Optionale Angaben zur Kategorie und Quelle |
+
+Dezimalzahlen verwenden einen Punkt (z. B. `12.5`). JSON erlaubt keine Kommentare und kein Komma nach dem letzten Eintrag. Hinweise sollen echte Wissensvergleiche sein, deren Zahlenwert nicht direkt genannt wird. Prüfe, dass alle Vergleiche stimmen, und mache spätere Hinweise möglichst präziser.
+
+Unter Ubuntu kannst du die JSON-Syntax prüfen:
+
+```bash
+python3 -m json.tool Ubuntu/questions.json > /dev/null
+```
+
+Eine externe Datei ersetzt den gesamten Standardpool, sie wird nicht automatisch ergänzt. Deshalb zuerst den vorhandenen Pool kopieren, wenn du Fragen hinzufügen statt ersetzen möchtest. Ohne externe Datei nutzt das Spiel den eingebetteten Pool. Ungültiges JSON, ein leerer Pool oder Fragen ohne genau drei Hinweise führen zum Abbruch. Pro Partie werden höchstens zehn Fragen zufällig ausgewählt.
+
+### Fragen zum Standardpool beitragen
+
+Bearbeite `Source/questions.json`, prüfe deine neuen Fragen und reiche die Änderung als Pull Request ein oder committe sie direkt, wenn du Schreibrechte hast. Damit Änderungen auch in den eingebetteten Standardpool der EXE und Linux-Datei gelangen, müssen diese neu gebaut werden.
 
 ## Selbst bauen
 
