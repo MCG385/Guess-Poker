@@ -35,15 +35,9 @@ type Player struct {
 	r           *bufio.Scanner
 }
 
-var input = bufio.NewScanner(os.Stdin)
 
-func ask(s string) string {
-	fmt.Print("\x1b[1;36m"+s+"\x1b[0m")
-	if !input.Scan() {
-		os.Exit(0)
-	}
-	return strings.TrimSpace(input.Text())
-}
+
+func ask(s string) string { return terminalAsk(s) }
 func send(p *Player, s string) {
 	if p.c == nil {
 		fmt.Println(s)
