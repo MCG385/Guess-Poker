@@ -5,6 +5,10 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+ "os"
+ "time"
+ "golang.org/x/term"
+ "github.com/charmbracelet/lipgloss"
 )
 
 type Seat struct {
@@ -62,51 +66,48 @@ func fit(s string, n int) string {
 	}
 	return string(r) + strings.Repeat(" ", n-len(r))
 }
+var lastView View
+var hasView bool
+func terminalWidth() int {
+ w,_,err:=term.GetSize(int(os.Stdout.Fd()));if err!=nil || w<1{return 80};return w
+}
+func casinoFrame(v View, width int) string {
+ if width>120 {width=120};if width<20 {width=20}
+ gold:=lipgloss.NewStyle().Foreground(lipgloss.Color("220")).Bold(true)
+ muted:=lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
+ green:=lipgloss.NewStyle().Foreground(lipgloss.Color("82"))
+ var b strings.Builder
+ b.WriteString(gold.Render("♠  GUESS POKER  /  CASINO EXPERIENCE v6")+"\n")
+ b.WriteString(muted.Render(fmt.Sprintf("RUNDE %02d/%02d  ·  HINWEIS %d/3",v.Round,v.Total,v.Stage))+"\n")
+ b.WriteString(strings.Repeat("─",width-1)+"\n")
+ cols:=width/26;if cols<1 {cols=1};if cols>4 {cols=4}
+ cw:=(width-cols)/cols
+ cards:=[]string{}
+ for i,p:=range v.Seats {
+  color:="245";if p.Own {color="51"};if p.Status=="FOLD" || p.Status=="Ausgeschieden" {color="160"};if i==v.Turn || p.Status=="GEWINNER" {color="220"}
+  name:=p.Name;if p.Own {name+=" · DU"};if i==v.Turn {name="▶ "+name}
+  card:=lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(color)).Width(cw-2).Render(fit(name,cw-2)+"\n"+fit(fmt.Sprintf("◆ %d Chips",p.Chips),cw-2)+"\n"+fit(p.Status,cw-2))
+  cards=append(cards,card)
+  if len(cards)==cols || i==len(v.Seats)-1 {b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top,cards...)+"\n");cards=nil}
+ }
+ felt:=lipgloss.NewStyle().Width(width-2).Align(lipgloss.Center).Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color("34")).Foreground(lipgloss.Color("220")).Background(lipgloss.Color("22"))
+ b.WriteString(felt.Render(fmt.Sprintf("♠  ♥  ♣  ♦\nPOT  ◆ %d   |   GEBOT %d",v.Pot,v.Target))+"\n")
+ b.WriteString(gold.Render("FRAGE")+"\n"+lipgloss.NewStyle().Width(width-1).Render(clean(v.Question))+"\n")
+ for i:=0;i<3;i++ {if i<len(v.Hints){b.WriteString(green.Render(lipgloss.NewStyle().Width(width-1).Render(fmt.Sprintf("▣ %d  %s",i+1,clean(v.Hints[i]))))+"\n")}else{b.WriteString(muted.Render(fmt.Sprintf("▧ %d  VERDECKT",i+1))+"\n")}}
+ if v.Guess!="" {b.WriteString("Deine Schätzung: "+clean(v.Guess)+"\n")}
+ if v.History!="" {b.WriteString(muted.Render(lipgloss.NewStyle().Width(width-1).Render(clean(v.History)))+"\n")}
+ if v.Result!="" {b.WriteString(gold.Render(lipgloss.NewStyle().Width(width-1).Render("★ SHOWDOWN ★\n"+clean(v.Result)))+"\n")}else if v.Turn>=0 && v.Turn<len(v.Seats) {b.WriteString(gold.Render("▶ "+clean(v.Seats[v.Turn].Name)+" ist dran")+"\n")}
+ return b.String()
+}
 func drawJSON(s string) {
  var v View
- if json.Unmarshal([]byte(s), &v)!=nil {return}
- fmt.Print("\x1b[2J\x1b[H")
- fmt.Println(col(93,"╔══════════════════════════════════════════════════════════════════════╗"))
- fmt.Println(col(93,"║"+fit(fmt.Sprintf("  ♠ GUESS POKER · CASINO   |   RUNDE %02d/%02d",v.Round,v.Total),70)+"║"))
- fmt.Println(col(93,"╚══════════════════════════════════════════════════════════════════════╝"))
- own:=0
- for i,p:=range v.Seats {if p.Own {own=i}}
- order:=[]int{}
- for j:=1;j<len(v.Seats);j++ {order=append(order,(own+j)%len(v.Seats))}
- card:=func(i,line int) string {
- if i<0 || i>=len(v.Seats) {return strings.Repeat(" ",22)}
- p:=v.Seats[i]; c:=37
- if p.Own {c=96}
- if p.Status=="FOLD" || p.Status=="Ausgeschieden" {c=31}
- if p.Status=="CHECK" || p.Status=="CALL" {c=92}
- if strings.HasPrefix(p.Status,"RAISE") || p.Status=="GEWINNER" {c=93}
- name:=p.Name; if p.Own {name+=" · DU"}
- if i==v.Turn {c=95;name="▶ "+name}
- lines:=[]string{"╭────────────────────╮","│"+fit(name,20)+"│","│"+fit(fmt.Sprintf("◆ %d Chips",p.Chips),20)+"│","│"+fit(p.Status,20)+"│","╰────────────────────╯"}
- if i==v.Turn {lines[0]="┏━━━━━━━━━━━━━━━━━━━━┓";lines[4]="┗━━━━━━━━━━━━━━━━━━━━┛"}
- return col(c,lines[line])
+ if json.Unmarshal([]byte(s),&v)!=nil{return}
+ previous:=lastView
+ animate:=hasView && previous.Round==v.Round && v.Pot>previous.Pot && v.Result==""
+ if animate && os.Getenv("GUESSPOKER_NO_ANIMATION")=="" {
+  for i:=1;i<=4;i++ {frame:=v;frame.Pot=previous.Pot+(v.Pot-previous.Pot)*i/4;fmt.Print("\x1b[2J\x1b[H",casinoFrame(frame,terminalWidth()));time.Sleep(35*time.Millisecond)}
  }
- row:=func(ids []int){for l:=0;l<5;l++ {fmt.Print("  ");for _,i:=range ids {fmt.Print(card(i,l),"  ")};fmt.Println()}}
- top:=[]int{-1,-1,-1}; bottom:=[]int{-1,own,-1}
- if len(order)>0 {top[1]=order[0]}
- if len(order)>1 {top[0]=order[0];top[1]=order[1]}
- if len(order)>2 {top[2]=order[2]}
- if len(order)>3 {bottom[0]=order[3]}
- if len(order)>4 {bottom[2]=order[4]}
- left,right:=-1,-1
- if len(order)>5 {left=order[5]}
- if len(order)>6 {right=order[6]}
- row(top)
- dots:=strings.Repeat("● ",v.Stage)+strings.Repeat("○ ",3-v.Stage)
- felt:=[]string{"╭────────────────────╮","│"+fit("      ♠ ♥ ♣ ♦",20)+"│","│"+fit(fmt.Sprintf(" POT: %d",v.Pot),20)+"│","│"+fit(fmt.Sprintf(" GEBOT: %d",v.Target),20)+"│","│"+fit(" HINTS: "+dots,20)+"│","╰────────────────────╯"}
- for l,t:=range felt {a,b:=strings.Repeat(" ",22),strings.Repeat(" ",22);if l<5 {a=card(left,l);b=card(right,l)};fmt.Println("  "+a+"  "+"\x1b[48;5;22;38;5;220m"+t+"\x1b[0m"+"  "+b)}
- row(bottom)
- fmt.Println(col(96,"── FRAGE ──────────────────────────────────────────────────────────────"))
- wrap:=func(prefix,body string,c int){words:=strings.Fields(clean(body));line:=prefix;for _,w:=range words {if len([]rune(line+" "+w))>70 {fmt.Println(col(c,line));line="    "+w}else{line+=" "+w}};fmt.Println(col(c,line))}
- wrap(" ",v.Question,97)
- for i:=0;i<3;i++ {if i<len(v.Hints){wrap(fmt.Sprintf(" %02d",i+1),v.Hints[i],93)}else{fmt.Println(col(90,fmt.Sprintf(" %02d  ░░░░░░░░░░░░░░  VERDECKT",i+1)))}}
- fmt.Println(col(96,"── DEINE HAND ─────────────────────────────────────────────────────────"))
- fmt.Println(col(96,"  Schätzung: "+clean(v.Guess)))
- wrap("  Letzte Aktion:",v.History,37)
- if v.Result!="" {wrap("  ★",v.Result,93)} else if v.Turn==own {fmt.Println(col(95,"  ▶ DU BIST DRAN"))} else if v.Turn>=0 {fmt.Println(col(90,"  Warte auf "+clean(v.Seats[v.Turn].Name)))}
+ lastView=v;hasView=true
+ fmt.Print("\x1b[2J\x1b[H",casinoFrame(v,terminalWidth()))
+ if v.Result!="" && previous.Result!=v.Result && os.Getenv("GUESSPOKER_SOUND")=="1" {fmt.Print("\a")}
 }
