@@ -43,7 +43,7 @@ func clean(s string) string {
 }
 func table(ps []*Player, q Question, round, total, stage, pot, target, turn int, history, result string) {
 	for i, p := range ps {
- if p.bot {continue}
+ if p.bot || p.disconnected {continue}
 		v := View{Round: round, Total: total, Stage: stage, Pot: pot, Target: target, Turn: turn, Question: q.Question, Hints: q.Hints[:stage], History: history, Result: result}
 		if p.locked {
 			v.Guess = fmt.Sprintf("%g [GESPERRT]", p.guess)
@@ -55,7 +55,8 @@ func table(ps []*Player, q Question, round, total, stage, pot, target, turn int,
 		if p.c == nil {
 			drawJSON(string(b))
 		} else {
-			fmt.Fprintln(p.c, "UI "+string(b))
+			p.c.SetWriteDeadline(time.Now().Add(10*time.Second))
+ fmt.Fprintln(p.c, "UI "+string(b))
 		}
 	}
 }
@@ -78,7 +79,7 @@ func casinoFrame(v View, width int) string {
  muted:=lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
  green:=lipgloss.NewStyle().Foreground(lipgloss.Color("82"))
  var b strings.Builder
- b.WriteString(gold.Render("♠  GUESS POKER  /  ULTIMATE EDITION v10")+"\n")
+ b.WriteString(gold.Render("♠  GUESS POKER  /  ULTIMATE EDITION v10.1")+"\n")
  b.WriteString(muted.Render(fmt.Sprintf("RUNDE %02d/%02d  ·  HINWEIS %d/3",v.Round,v.Total,v.Stage))+"\n")
  b.WriteString(strings.Repeat("─",width-1)+"\n")
  cols:=width/26;if cols<1 {cols=1};if cols>4 {cols=4}
@@ -91,7 +92,7 @@ func casinoFrame(v View, width int) string {
   cards=append(cards,card)
   if len(cards)==cols || i==len(v.Seats)-1 {b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top,cards...)+"\n");cards=nil}
  }
- felt:=lipgloss.NewStyle().Width(width-2).Align(lipgloss.Center).Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color("34")).Foreground(lipgloss.Color("220")).Background(lipgloss.Color("22"))
+ felt:=lipgloss.NewStyle().Width(width-2).Align(lipgloss.Center).Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color("34")).Foreground(lipgloss.Color("220")).Background(lipgloss.Color(feltColor()))
  b.WriteString(felt.Render(fmt.Sprintf("♠  ♥  ♣  ♦\nPOT  ◆ %d   |   GEBOT %d",v.Pot,v.Target))+"\n")
  b.WriteString(gold.Render("FRAGE")+"\n"+lipgloss.NewStyle().Width(width-1).Render(clean(v.Question))+"\n")
  for i:=0;i<3;i++ {if i<len(v.Hints){b.WriteString(green.Render(lipgloss.NewStyle().Width(width-1).Render(fmt.Sprintf("▣ %d  %s",i+1,clean(v.Hints[i]))))+"\n")}else{b.WriteString(muted.Render(fmt.Sprintf("▧ %d  VERDECKT",i+1))+"\n")}}
@@ -112,3 +113,5 @@ func drawJSON(s string) {
  fmt.Print("\x1b[2J\x1b[H",casinoFrame(v,terminalWidth()))
  if v.Result!="" && previous.Result!=v.Result && os.Getenv("GUESSPOKER_SOUND")=="1" {fmt.Print("\a")}
 }
+
+func feltColor() string {if loadCareer().Theme=="Midnight" {return "17"};return "22"}
