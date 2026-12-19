@@ -22,7 +22,7 @@ type promptModel struct {
 func (m promptModel) Init() tea.Cmd { return textinput.Blink }
 func (m promptModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
  switch k:=msg.(type) {
- case tea.WindowSizeMsg: m.width=k.Width
+ case tea.WindowSizeMsg: m.width=k.Width; m.field.Width=k.Width-8; if m.field.Width<8 {m.field.Width=8}; if m.field.Width>60 {m.field.Width=60}
  case tea.KeyMsg:
   switch k.String() {
   case "ctrl+c": m.cancelled=true; return m,tea.Quit
@@ -43,14 +43,14 @@ func (m promptModel) View() string {
  gold:=lipgloss.NewStyle().Foreground(lipgloss.Color("220")).Bold(true)
  active:=lipgloss.NewStyle().Foreground(lipgloss.Color("230")).Background(lipgloss.Color("22")).Bold(true)
  var b strings.Builder
- b.WriteString(gold.Render(strings.TrimSpace(m.label))+"\n")
+ if m.width>20 {b.WriteString(gold.Width(m.width-2).Render(strings.TrimSpace(m.label))+"\n")}else{b.WriteString(gold.Render(strings.TrimSpace(m.label))+"\n")}
  if len(m.choices)>0 {for i,c:=range m.choices {if i==m.selected {b.WriteString(active.Render(" ▶ "+c+" ")+"\n")}else{b.WriteString("   "+c+"\n")}};b.WriteString("↑ ↓  Auswählen · Enter bestätigen")}else{b.WriteString(m.field.View()+"\nEnter bestätigen")}
  return b.String()
 }
 func terminalAsk(label string) string {
  f:=textinput.New();f.Focus();f.CharLimit=120;f.Width=40
  m:=promptModel{label:label,field:f}
- if strings.Contains(label,"Online-Lobby hosten") {m.label="♠ CASINO · HAUPTMENÜ";m.choices=[]string{"Online hosten","Online beitreten","LAN hosten","LAN beitreten"};m.values=[]string{"1","2","3","4"}}
+ if strings.Contains(label,"Online-Lobby hosten") {m.label="♠ ♥ ♣ ♦  GUESS POKER v6\nCASINO EXPERIENCE · HAUPTMENÜ";m.choices=[]string{"Online hosten","Online beitreten","LAN hosten","LAN beitreten"};m.values=[]string{"1","2","3","4"}}
  if strings.Contains(label,"Check/Call") {m.choices=[]string{"Check / Call","Raise","Fold"};m.values=[]string{"c","r","f"}}
  result,err:=tea.NewProgram(m).Run()
  if err!=nil {fmt.Fprintln(os.Stderr,err);os.Exit(1)}
