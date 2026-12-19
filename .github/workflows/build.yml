@@ -1,8 +1,17 @@
-name: Build and test
+name: Build, test and publish
 on:
   push:
+    branches: [main]
+    paths:
+      - 'Source/**'
+      - '.github/workflows/build.yml'
   pull_request:
+    paths:
+      - 'Source/**'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,9 +26,64 @@ jobs:
           cache: false
       - run: go mod tidy
       - run: go test ./...
-      - run: mkdir -p ../dist && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o ../dist/GuessPoker .
-      - run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o ../dist/GuessPoker.exe .
+      - run: |
+          mkdir -p ../dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../dist/GuessPoker .
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o ../dist/GuessPoker.exe .
       - uses: actions/upload-artifact@v4
         with:
           name: GuessPoker-linux-windows
           path: dist/
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: GuessPoker-linux-windows
+          path: dist
+      - name: Update binaries in repository
+        id: publish
+        env:
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          git fetch origin main
+          if ! git diff --quiet "$BUILD_SHA" origin/main -- Source .github/workflows/build.yml; then
+            echo "Newer source available; skipping stale build."
+            exit 0
+          fi
+          git reset --hard origin/main
+          mkdir -p Ubuntu Windows
+          install -m 755 dist/GuessPoker Ubuntu/GuessPoker
+          install -m 644 dist/GuessPoker.exe Windows/GuessPoker.exe
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f Ubuntu/GuessPoker Windows/GuessPoker.exe
+          if ! git diff --cached --quiet; then
+            git commit -m "Update compiled Windows and Linux binaries [skip ci]"
+            git push origin HEAD:main
+          fi
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: Publish rolling release
+        if: steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          git tag -f latest-build HEAD
+          git push origin refs/tags/latest-build --force
+          if gh release view latest-build >/dev/null 2>&1; then
+            gh release upload latest-build dist/GuessPoker dist/GuessPoker.exe --clobber
+            gh release edit latest-build --title "Guess Poker – Latest build" --notes "Automated tested build from $BUILD_SHA. Linux and Windows x86-64." --latest
+          else
+            gh release create latest-build dist/GuessPoker dist/GuessPoker.exe --verify-tag --title "Guess Poker – Latest build" --notes "Automated tested build from $BUILD_SHA. Linux and Windows x86-64." --latest
+          fi
