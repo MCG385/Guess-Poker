@@ -50,7 +50,7 @@ func (m promptModel) View() string {
 func terminalAsk(label string) string {
  f:=textinput.New();f.Focus();f.CharLimit=120;f.Width=40
  m:=promptModel{label:label,field:f}
- if strings.Contains(label,"Online-Lobby hosten") {m.label="♠ ♥ ♣ ♦  GUESS POKER v6\nCASINO EXPERIENCE · HAUPTMENÜ";m.choices=[]string{"Online hosten","Online beitreten","LAN hosten","LAN beitreten"};m.values=[]string{"1","2","3","4"}}
+ if strings.Contains(label,"Online-Lobby hosten") {m.label="♠ ♥ ♣ ♦  GUESS POKER v9\nCAREER UPDATE · HAUPTMENÜ";m.choices=[]string{"Online hosten","Online beitreten","LAN hosten","LAN beitreten","Karriere","Beenden"};m.values=[]string{"1","2","3","4","5","6"}}
  if strings.Contains(label,"Check/Call") {m.choices=[]string{"Check / Call","Raise","Fold"};m.values=[]string{"c","r","f"}}
  result,err:=tea.NewProgram(m).Run()
  if err!=nil {fmt.Fprintln(os.Stderr,err);os.Exit(1)}
