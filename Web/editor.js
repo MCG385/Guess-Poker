@@ -1,0 +1,14 @@
+const $=id=>document.getElementById(id), storage='guesspoker.customQuestions';let questions=[],selected=-1;
+function validate(q){return q&&typeof q.question==='string'&&q.question.trim()&&typeof q.answer==='number'&&Number.isFinite(q.answer)&&Array.isArray(q.hints)&&q.hints.length===3&&q.hints.every(h=>typeof h==='string'&&h.trim());}
+function save(){localStorage.setItem(storage,JSON.stringify(questions));}
+function msg(t){$('editorStatus').textContent=t;}
+function list(){const filter=$('filterQuestions').value.toLowerCase();$('questionList').replaceChildren();questions.forEach((q,i)=>{if(!((q.question+' '+(q.category||'')).toLowerCase().includes(filter)))return;const b=document.createElement('button');b.type='button';b.textContent=q.question;b.onclick=()=>edit(i);$('questionList').append(b);});$('questionCount').textContent=questions.length+' eigene Fragen';}
+function edit(i){selected=i;const q=questions[i]||{question:'',answer:'',category:'',hints:['','','']};$('editQuestion').value=q.question;$('editAnswer').value=q.answer;$('editCategory').value=q.category||'';q.hints.forEach((h,j)=>$('hint'+j).value=h);$('deleteQuestion').disabled=i<0;}
+$('openEditor').onclick=()=>{$('editor').hidden=false;try{questions=JSON.parse(localStorage.getItem(storage)||'[]').filter(validate);}catch{questions=[];}edit(-1);list();};
+$('closeEditor').onclick=()=>{$('editor').hidden=true;};
+$('newQuestion').onclick=()=>edit(-1);
+$('filterQuestions').oninput=list;
+$('questionForm').onsubmit=e=>{e.preventDefault();const q={question:$('editQuestion').value.trim(),answer:Number($('editAnswer').value),category:$('editCategory').value.trim(),hints:[0,1,2].map(i=>$('hint'+i).value.trim())};if(!$('editAnswer').value.trim()||!validate(q)){msg('Bitte alle Felder korrekt ausfüllen.');return;}if(selected<0)questions.push(q);else questions[selected]=q;try{save();list();edit(-1);msg('Gespeichert.');}catch{msg('Lokaler Speicher nicht verfügbar.');}};
+$('deleteQuestion').onclick=()=>{if(selected<0||!confirm('Frage löschen?'))return;questions.splice(selected,1);save();edit(-1);list();};
+$('exportQuestions').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(questions,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='questions.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('importQuestions').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('Datei zu groß');const data=JSON.parse(await file.text());if(!Array.isArray(data)||!data.every(validate))throw Error('Ungültiger Fragenkatalog');questions.push(...data.map(q=>({question:q.question,answer:q.answer,hints:q.hints,category:typeof q.category==='string'?q.category:''})));save();list();msg(data.length+' Fragen importiert.');}catch(err){msg(err.message);}finally{e.target.value='';}};
