@@ -110,6 +110,7 @@ func host(online bool) {
 	limit := setting("Fragen pro Partie", 10, 1, 87)
  tournament := setting("Turnier: 0=Aus, 1=An",0,0,1)
  baseAnte := ante
+	password := ask("Lobby-Passwort (leer = keines): ")
 	var l net.Listener
 	if online {
 		l, e = onlineListen()
@@ -137,17 +138,22 @@ func host(online bool) {
 			return
 		}
 		p := &Player{c: c, r: bufio.NewScanner(c), chips: start}
-		p.name = read(p, "Dein Name:")
+		if password!="" {if read(p,"Lobby-Passwort:")!=password || p.fold {send(p,"Falsches Passwort.");c.Close();continue}}
+		p.name = clean(read(p, "Dein Name:"))
 		if p.fold {
 			c.Close()
 			continue
 		}
+		if strings.TrimSpace(p.name)=="" {c.Close();continue}
+		if !strings.EqualFold(read(p,"Bereit? J = Ja, N = Nein:"),"j") || p.fold {c.Close();continue}
 		ps = append(ps, p)
-		broadcast(ps, fmt.Sprintf("%s beigetreten (%d/%d)", p.name, len(ps), n))
+		broadcast(ps, fmt.Sprintf("✓ %s bereit (%d/%d)", p.name, len(ps), n))
 	}
 	if !online {
 		l.Close()
 	}
+	ask("Alle Spieler bereit. Enter zum Starten: ")
+	broadcast(ps,"Die Partie beginnt!")
 	defer func() {
 		for _, p := range ps {
 			if p.c != nil {
@@ -326,7 +332,7 @@ func host(online bool) {
 }
 func main() {
 	enableANSI()
-	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v7 · POKER EVOLUTION  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
+	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v8 · MULTIPLAYER  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
 	switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\nAuswahl: ") {
 	case "1":
 		host(true)
