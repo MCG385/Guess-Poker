@@ -1,0 +1,25 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - run: go mod tidy
+      - run: go test ./...
+      - run: mkdir -p ../dist && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o ../dist/GuessPoker .
+      - run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o ../dist/GuessPoker.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GuessPoker-linux-windows
+          path: dist/
