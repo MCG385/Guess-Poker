@@ -27,6 +27,7 @@ type Question struct {
 type Player struct {
 	name        string
 	chips, paid int
+ committed int
 	guess       float64
 	fold        bool
 	locked      bool
@@ -107,6 +108,8 @@ func host(online bool) {
 	ante := setting("Grundeinsatz", 20, 1, start)
 	minimum := setting("Mindest-Raise", 20, 1, start)
 	limit := setting("Fragen pro Partie", 10, 1, 87)
+ tournament := setting("Turnier: 0=Aus, 1=An",0,0,1)
+ baseAnte := ante
 	var l net.Listener
 	if online {
 		l, e = onlineListen()
@@ -175,11 +178,13 @@ func host(online bool) {
 	}
 	for round, q := range qs {
 		pot := 0
+        if tournament==1 {ante=baseAnte*(1+round/3)}
 		for _, p := range ps {
-			p.fold = p.chips < ante
+			p.fold = p.chips <= 0
 			p.locked = false
 			p.status = "Wartet"
 			p.paid = 0
+            p.committed=0
 			if p.fold {
 				p.status = "Ausgeschieden"
 			}
@@ -189,8 +194,7 @@ func host(online bool) {
 		}
 		for _, p := range ps {
 			if !p.fold {
-				p.chips -= ante
-				pot += ante
+				cost:=ante;if cost>p.chips {cost=p.chips};p.chips-=cost;p.committed+=cost;pot+=cost
 			}
 		}
 		stage := 0
@@ -226,7 +230,7 @@ func host(online bool) {
 			pending := map[int]bool{}
 			for i, p := range ps {
 				p.paid = 0
-				if !p.fold {
+				if !p.fold && p.chips>0 {
 					pending[i] = true
 					p.status = "Wartet"
 				}
@@ -240,7 +244,7 @@ func host(online bool) {
 					for {
 						show(i, "")
 						maxRaise := p.chips-due
-						for _, a := range ps { if a != p && !a.fold && a.chips+a.paid-target < maxRaise { maxRaise = a.chips+a.paid-target } }
+						
 						v := strings.ToLower(read(p, fmt.Sprintf("[F] Fold | [C] Check/Call %d | [R] Raise (%d–%d):", due, minimum, maxRaise)))
 						if p.fold || v == "f" || v == "fold" {
 							p.fold = true
@@ -258,6 +262,7 @@ func host(online bool) {
 							v = "raise"
 						}
 						cost := due
+                        if cost>p.chips {cost=p.chips}
 						if v == "raise" {
 							if raises >= 3 || maxRaise < minimum { history = "Raise nicht möglich"; continue }
 							amountText := read(p, fmt.Sprintf("Erhöhen um (%d–%d), X = zurück:", minimum,maxRaise))
@@ -266,12 +271,7 @@ func host(online bool) {
 							amount, err := strconv.Atoi(amountText)
 							if err != nil || amount < minimum || amount > maxRaise { history = "Ungültiger Raise-Betrag"; continue }
 							ok := p.chips >= due+amount
-							for _, a := range ps {
-								if a != p && !a.fold && a.chips < target+amount-a.paid {
-									ok = false
-								}
-							}
-							if !ok {
+                            if !ok {
 								history = "Raise nicht moeglich"
 								continue
 							}
@@ -279,7 +279,7 @@ func host(online bool) {
 							raises++
 							cost += amount
 							for j, a := range ps {
-								if j != i && !a.fold {
+								if j != i && !a.fold && a.chips>0 {
 									pending[j] = true
 								}
 							}
@@ -293,9 +293,10 @@ func host(online bool) {
 						}
 						p.chips -= cost
 						p.paid += cost
+                        p.committed+=cost
 						pot += cost
 						p.status = strings.ToUpper(v)
-						if v == "raise" { p.status = fmt.Sprintf("RAISE +%d",cost-due) }
+						if v == "raise" { p.status = fmt.Sprintf("RAISE +%d",cost-due) };if p.chips==0 {p.status="ALL-IN"}
 						break
 					}
 					delete(pending, i)
@@ -307,34 +308,10 @@ func host(online bool) {
 		if stage > 3 {
 			stage = 3
 		}
-		best := math.Inf(1)
-		var winners []*Player
-		for _, p := range ps {
-			if p.fold {
-				continue
-			}
-			d := math.Abs(p.guess - q.Answer)
-			if d < best {
-				best = d
-				winners = nil
-			}
-			if d == best {
-				winners = append(winners, p)
-			}
-		}
-		if len(winners) == 0 {
-			winners = ps
-		}
-		names := []string{}
-		for i, p := range winners {
-			p.chips += pot / len(winners)
-			if i < pot%len(winners) {
-				p.chips++
-			}
-			p.status = "GEWINNER"
-			names = append(names, p.name)
-		}
-		show(-1, fmt.Sprintf("Loesung: %g | %s gewinnt %d Chips", q.Answer, strings.Join(names, ", "), pot))
+        awards:=settlePots(ps,q.Answer)
+        names:=[]string{}
+        for i,p:=range ps {if awards[i]>0 {p.chips+=awards[i];p.status="GEWINNER";names=append(names,fmt.Sprintf("%s +%d",p.name,awards[i]))}}
+        show(-1,fmt.Sprintf("Loesung: %g | %s",q.Answer,strings.Join(names,", ")))
 		for _, p := range ps {
 			if p.locked && !p.fold {
 				broadcast(ps, fmt.Sprintf("%s: %g (Abweichung %g)", p.name, p.guess, math.Abs(p.guess-q.Answer)))
@@ -349,7 +326,7 @@ func host(online bool) {
 }
 func main() {
 	enableANSI()
-	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v6 · CASINO EXPERIENCE  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
+	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v7 · POKER EVOLUTION  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
 	switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\nAuswahl: ") {
 	case "1":
 		host(true)
