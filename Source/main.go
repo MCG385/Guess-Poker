@@ -28,6 +28,8 @@ type Player struct {
 	name        string
 	chips, paid int
  committed int
+ bot bool
+ botEstimate float64
 	guess       float64
 	fold        bool
 	locked      bool
@@ -40,7 +42,8 @@ type Player struct {
 
 func ask(s string) string { return terminalAsk(s) }
 func send(p *Player, s string) {
-	if p.c == nil {
+	if p.bot {return}
+ if p.c == nil {
 		fmt.Println(s)
 	} else {
 		p.c.SetWriteDeadline(time.Now().Add(10 * time.Second))
@@ -48,6 +51,7 @@ func send(p *Player, s string) {
 	}
 }
 func read(p *Player, s string) string {
+ if p.bot {return botAction(p,s)}
 	if p.c == nil {
 		return ask(s + " ")
 	}
@@ -98,7 +102,8 @@ func client(addr string, online bool) {
 	}
 	fmt.Println("Verbindung beendet.")
 }
-func host(online bool) {
+func host(online bool) { play(online,false) }
+func play(online, solo bool) {
 	name := ask("Dein Name: ")
 	n, e := strconv.Atoi(ask("Spielerzahl inklusive dir (2-8): "))
 	if e != nil || n < 2 || n > 8 {
@@ -110,7 +115,10 @@ func host(online bool) {
 	limit := setting("Fragen pro Partie", 10, 1, 87)
  tournament := setting("Turnier: 0=Aus, 1=An",0,0,1)
  baseAnte := ante
-	password := ask("Lobby-Passwort (leer = keines): ")
+	password := ""
+ if !solo {password=ask("Lobby-Passwort (leer = keines): ")}
+ ps := []*Player{{name:name,chips:start}}
+ if solo {for i:=1;i<n;i++ {ps=append(ps,&Player{name:fmt.Sprintf("Bot %d",i),chips:start,bot:true})}} else {
 	var l net.Listener
 	if online {
 		l, e = onlineListen()
@@ -131,7 +139,7 @@ func host(online bool) {
 			}
 		}
 	}
-	ps := []*Player{{name: name, chips: start}}
+	
 	for len(ps) < n {
 		c, e := l.Accept()
 		if e != nil {
@@ -152,7 +160,8 @@ func host(online bool) {
 	if !online {
 		l.Close()
 	}
-	ask("Alle Spieler bereit. Enter zum Starten: ")
+	}
+ ask("Alle Spieler bereit. Enter zum Starten: ")
 	broadcast(ps,"Die Partie beginnt!")
 	defer func() {
 		for _, p := range ps {
@@ -188,6 +197,7 @@ func host(online bool) {
 		for _, p := range ps {
 			p.fold = p.chips <= 0
 			p.locked = false
+ if p.bot {p.botEstimate=estimateQuestion(q.Question)}
 			p.status = "Wartet"
 			p.paid = 0
             p.committed=0
@@ -333,8 +343,8 @@ func host(online bool) {
 }
 func main() {
 	enableANSI()
-	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v9 · CAREER UPDATE  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
-	for { switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\n5) Karriere\n6) Beenden\nAuswahl: ") {
+	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v10 · ULTIMATE EDITION  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
+	for { switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\n5) Karriere\n6) Beenden\n7) Gegen Bots\nAuswahl: ") {
 	case "1":
 		host(true)
 	case "2":
@@ -345,6 +355,7 @@ func main() {
 		client(ask("IP oder Hostname (optional :Port): "), false)
  case "5": careerMenu()
  case "6": return
+ case "7": play(false,true)
  default: return
  }
  }
