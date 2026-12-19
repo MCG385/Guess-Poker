@@ -43,6 +43,7 @@ func clean(s string) string {
 }
 func table(ps []*Player, q Question, round, total, stage, pot, target, turn int, history, result string) {
 	for i, p := range ps {
+ if p.bot {continue}
 		v := View{Round: round, Total: total, Stage: stage, Pot: pot, Target: target, Turn: turn, Question: q.Question, Hints: q.Hints[:stage], History: history, Result: result}
 		if p.locked {
 			v.Guess = fmt.Sprintf("%g [GESPERRT]", p.guess)
@@ -77,7 +78,7 @@ func casinoFrame(v View, width int) string {
  muted:=lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
  green:=lipgloss.NewStyle().Foreground(lipgloss.Color("82"))
  var b strings.Builder
- b.WriteString(gold.Render("♠  GUESS POKER  /  CASINO EXPERIENCE v6")+"\n")
+ b.WriteString(gold.Render("♠  GUESS POKER  /  ULTIMATE EDITION v10")+"\n")
  b.WriteString(muted.Render(fmt.Sprintf("RUNDE %02d/%02d  ·  HINWEIS %d/3",v.Round,v.Total,v.Stage))+"\n")
  b.WriteString(strings.Repeat("─",width-1)+"\n")
  cols:=width/26;if cols<1 {cols=1};if cols>4 {cols=4}
