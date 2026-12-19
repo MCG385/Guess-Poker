@@ -349,7 +349,7 @@ func host(online bool) {
 }
 func main() {
 	enableANSI()
-	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v5 · CASINO EDITION  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
+	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v6 · CASINO EXPERIENCE  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
 	switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\nAuswahl: ") {
 	case "1":
 		host(true)
