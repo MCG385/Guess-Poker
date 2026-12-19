@@ -29,6 +29,7 @@ type Player struct {
 	chips, paid int
  committed int
  bot bool
+ disconnected bool
  botEstimate float64
 	guess       float64
 	fold        bool
@@ -58,10 +59,12 @@ func read(p *Player, s string) string {
 	p.c.SetDeadline(time.Now().Add(5 * time.Minute))
 	if _, e := fmt.Fprintln(p.c, "ASK "+s); e != nil {
 		p.fold = true
+        p.disconnected=true
 		return "fold"
 	}
 	if !p.r.Scan() {
 		p.fold = true
+        p.disconnected=true
 		return "fold"
 	}
 	return strings.TrimSpace(p.r.Text())
@@ -195,7 +198,7 @@ func play(online, solo bool) {
 		pot := 0
         if tournament==1 {ante=baseAnte*(1+round/3)}
 		for _, p := range ps {
-			p.fold = p.chips <= 0
+			p.fold = p.chips <= 0 || p.disconnected
 			p.locked = false
  if p.bot {p.botEstimate=estimateQuestion(q.Question)}
 			p.status = "Wartet"
@@ -253,13 +256,16 @@ func play(online, solo bool) {
 			}
 			for len(pending) > 0 && countActive(ps) > 1 {
 				for i, p := range ps {
-					if !pending[i] || p.fold || countActive(ps) <= 1 {
+					if p.fold || p.chips==0 {delete(pending,i);continue}
+ if !pending[i] || countActive(ps) <= 1 {
 						continue
 					}
 					due := target - p.paid
 					for {
 						show(i, "")
 						maxRaise := p.chips-due
+ if raises>=3 {maxRaise=0}
+ canRespond:=false;for _,a:=range ps {if a!=p && !a.fold && a.chips>0 {canRespond=true}};if !canRespond {maxRaise=0}
 						
 						v := strings.ToLower(read(p, fmt.Sprintf("[F] Fold | [C] Check/Call %d | [R] Raise (%d–%d):", due, minimum, maxRaise)))
 						if p.fold || v == "f" || v == "fold" {
@@ -327,7 +333,7 @@ func play(online, solo bool) {
         awards:=settlePots(ps,q.Answer)
         names:=[]string{}
         for i,p:=range ps {if awards[i]>0 {p.chips+=awards[i];p.status="GEWINNER";names=append(names,fmt.Sprintf("%s +%d",p.name,awards[i]))}}
-        recordCareer(awards[0]>0 && !ps[0].fold,ps[0].locked && ps[0].guess==q.Answer,awards[0])
+        if ps[0].locked {recordCareer(awards[0]>0 && !ps[0].fold,ps[0].guess==q.Answer,awards[0])}
         show(-1,fmt.Sprintf("Loesung: %g | %s",q.Answer,strings.Join(names,", ")))
 		for _, p := range ps {
 			if p.locked && !p.fold {
@@ -339,11 +345,13 @@ func play(online, solo bool) {
 		}
 	}
 
-	broadcast(ps, "Spiel beendet!")
+	broadcast(ps, "Spiel beendet! Endstand:")
+ for _,p:=range ps {broadcast(ps,fmt.Sprintf("%s: %d Chips",p.name,p.chips))}
+ ask("Enter zurück zum Hauptmenü: ")
 }
 func main() {
 	enableANSI()
-	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v10 · ULTIMATE EDITION  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
+	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v10.1 · ULTIMATE EDITION  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
 	for { switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\n5) Karriere\n6) Beenden\n7) Gegen Bots\nAuswahl: ") {
 	case "1":
 		host(true)
