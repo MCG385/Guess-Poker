@@ -317,6 +317,7 @@ func host(online bool) {
         awards:=settlePots(ps,q.Answer)
         names:=[]string{}
         for i,p:=range ps {if awards[i]>0 {p.chips+=awards[i];p.status="GEWINNER";names=append(names,fmt.Sprintf("%s +%d",p.name,awards[i]))}}
+        recordCareer(awards[0]>0 && !ps[0].fold,ps[0].locked && ps[0].guess==q.Answer,awards[0])
         show(-1,fmt.Sprintf("Loesung: %g | %s",q.Answer,strings.Join(names,", ")))
 		for _, p := range ps {
 			if p.locked && !p.fold {
@@ -332,8 +333,8 @@ func host(online bool) {
 }
 func main() {
 	enableANSI()
-	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v8 · MULTIPLAYER  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
-	switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\nAuswahl: ") {
+	fmt.Print("\x1b[2J\x1b[H\x1b[1;33m╔══════════════════════════════════════╗\n║  ♠  GUESS POKER v9 · CAREER UPDATE  ║\n╚══════════════════════════════════════╝\x1b[0m\n")
+	for { switch ask("1) Online-Lobby hosten\n2) Online-Lobby beitreten\n3) LAN hosten\n4) LAN beitreten\n5) Karriere\n6) Beenden\nAuswahl: ") {
 	case "1":
 		host(true)
 	case "2":
@@ -342,8 +343,11 @@ func main() {
 		host(false)
 	case "4":
 		client(ask("IP oder Hostname (optional :Port): "), false)
-	}
-	ask("Enter zum Beenden.")
+ case "5": careerMenu()
+ case "6": return
+ default: return
+ }
+ }
 }
 
 func setting(label string, def, min, max int) int {
