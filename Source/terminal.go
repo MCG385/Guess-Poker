@@ -49,8 +49,9 @@ func (m promptModel) View() string {
 }
 func terminalAsk(label string) string {
  f:=textinput.New();f.Focus();f.CharLimit=120;f.Width=40
+ if strings.Contains(label,"Lobby-Passwort"){f.EchoMode=textinput.EchoPassword}
  m:=promptModel{label:label,field:f}
- if strings.Contains(label,"Online-Lobby hosten") {m.label="♠ ♥ ♣ ♦  GUESS POKER v10\nULTIMATE EDITION · HAUPTMENÜ";m.choices=[]string{"Online hosten","Online beitreten","LAN hosten","LAN beitreten","Karriere","Beenden","Gegen Bots"};m.values=[]string{"1","2","3","4","5","6","7"}}
+ if strings.Contains(label,"Online-Lobby hosten") {m.label="♠ ♥ ♣ ♦  GUESS POKER v10.1\nULTIMATE EDITION · HAUPTMENÜ";m.choices=[]string{"Online hosten","Online beitreten","LAN hosten","LAN beitreten","Karriere","Beenden","Gegen Bots"};m.values=[]string{"1","2","3","4","5","6","7"}}
  if strings.Contains(label,"Check/Call") {m.choices=[]string{"Check / Call","Raise","Fold"};m.values=[]string{"c","r","f"}}
  result,err:=tea.NewProgram(m).Run()
  if err!=nil {fmt.Fprintln(os.Stderr,err);os.Exit(1)}
